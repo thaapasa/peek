@@ -51,6 +51,10 @@ pub struct Args {
     #[arg(short, long)]
     pub raw: bool,
 
+    /// Interpret ANSI text styles (SGR) and legacy backspace overstrikes
+    #[arg(long, conflicts_with_all = ["raw", "language", "manual", "list", "extract"])]
+    pub sgr: bool,
+
     /// Force print mode (direct stdout, no interactive viewer)
     #[arg(short = 'p', long = "print")]
     pub print: bool,
@@ -262,6 +266,7 @@ impl Args {
             color: self.color,
             plain: self.plain,
             raw: self.raw,
+            sgr: self.sgr,
             line_numbers: self.line_numbers,
             no_svg_anim: self.no_svg_anim,
             language: self.language.clone(),

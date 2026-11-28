@@ -73,8 +73,13 @@ pub(super) fn render(
         }
     } else {
         let trailing_nl = line_source.ends_with_newline();
-        for (idx, line) in line_source.iter_all().enumerate() {
+        for (idx, line) in line_source.iter_styled().enumerate() {
             let line = line?;
+            let line = if line_source.has_transform() {
+                crate::viewer::sgr_input::SgrDecoder::restyle(&line, style_mode)
+            } else {
+                line
+            };
             let is_last = idx + 1 == total;
             let body = if let Some(p) = prefix(idx + 1) {
                 format!("{p}{line}")

@@ -107,6 +107,7 @@ kamadak-exif = "0.6.1"
 # Error handling
 anyhow = "1"
 unicode-width = "0.2.2"
+unicode-segmentation = "1.13.3"
 gif = "0.14"
 
 # Cheap-clone byte buffers shared between in-memory InputSource variants and
@@ -272,6 +273,8 @@ syntect = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+tempfile = { workspace = true }
+
 # Turn on the foundation's test-helper surface (downcast_extras,
 # SearchState match_count, terminal-size override) for the bin's test
 # builds only — see peek-foundation's `testing` feature. Off for normal

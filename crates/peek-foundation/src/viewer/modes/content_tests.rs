@@ -483,3 +483,42 @@ fn tab_indented_line_expands_to_spaces_in_render() {
         "leading tab should expand to 4 spaces: {first:?}"
     );
 }
+
+#[test]
+fn sgr_search_and_scroll_use_visible_text() {
+    let source = InputSource::stdin(Bytes::from_static(
+        b"\x1b[1;4;31mabcdefghij\nsecond target\n\x1b[0mlast\n",
+    ));
+    let ls = LineSource::open_transformed(
+        &source,
+        Box::new(crate::viewer::sgr_input::SgrDecoder::default()),
+    )
+    .unwrap();
+    let tm = Rc::new(ThemeManager::new(
+        PeekThemeName::IdeaDark,
+        StyleMode::TrueColor,
+    ));
+    let mut mode = ContentMode::new(
+        source,
+        ls,
+        Rc::clone(&tm),
+        PeekThemeName::IdeaDark,
+        ContentModeConfig::default(),
+    );
+    let info = synthetic_file_info();
+    let mut ctx = make_ctx(&info, tm.peek_theme());
+    ctx.term_cols = 5;
+    let window = mode.render_window(&ctx, 0, 3).unwrap();
+    assert_eq!(peek_theme::strip_ansi(&window.lines[0]), "abcde");
+    assert_eq!(peek_theme::strip_ansi(&window.lines[1]), "fghij");
+    assert!(window.lines[1].contains(peek_theme::Attr::Underline.open()));
+    mode.set_search(Some(&lit("target")));
+    assert_eq!(mode.wrap.top_logical(), 1);
+    assert_eq!(mode.search.as_ref().unwrap().match_count(), 1);
+    mode.set_search(Some(&lit("31m")));
+    assert_eq!(mode.search.as_ref().unwrap().match_count(), 0);
+    mode.set_search(None);
+    mode.wrap.jump_to_top();
+    let again = mode.render_window(&ctx, 0, 3).unwrap();
+    assert_eq!(window.lines, again.lines);
+}

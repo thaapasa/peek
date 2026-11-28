@@ -127,7 +127,7 @@ impl WindowRenderer<'_> {
         if start_at >= end {
             return Ok((Vec::new(), top_logical, total));
         }
-        let raw_lines = self.line_source.window(start_at..end)?;
+        let raw_lines = self.line_source.styled_window(start_at..end)?;
         let style_mode = ctx.peek_theme.style_mode;
         let catchup = top_logical.saturating_sub(start_at);
         let mut styled: Vec<String> = Vec::with_capacity(raw_lines.len().saturating_sub(catchup));
@@ -136,6 +136,8 @@ impl WindowRenderer<'_> {
             // continuity but their styled output is thrown away.
             let out = if let Some(hl) = self.highlighter.as_mut() {
                 hl.feed(raw, style_mode)?
+            } else if self.line_source.has_transform() {
+                crate::viewer::sgr_input::SgrDecoder::restyle(raw, style_mode)
             } else {
                 raw.clone()
             };

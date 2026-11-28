@@ -158,6 +158,20 @@ peek config.json -p | grep version
 echo '{"a":1}' | peek               # stdin auto-detected
 ```
 
+### Styled command output
+
+Use `--sgr` to interpret ANSI escape codes for text colors and styles supplied by another command:
+
+```sh
+MANPAGER='peek --sgr' man man
+git -c color.ui=always diff | peek --sgr
+ls --color=always | peek --sgr
+```
+
+The listing example uses GNU `ls`. Commands often turn off colors when piped, so enable them
+explicitly. Peek preserves text styles and supports scrolling and search. It filters other terminal
+commands. See [Styled terminal text](manual/src/file-types/source-code.md#styled-terminal-text).
+
 ### More formats
 
 peek also reads executables, Java classfiles, fonts, calendars, vCards, `.DS_Store`, and more. For

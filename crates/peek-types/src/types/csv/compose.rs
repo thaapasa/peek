@@ -127,6 +127,7 @@ mod tests {
             color: StyleMode::Plain,
             plain: true,
             raw: false,
+            sgr: false,
             line_numbers: false,
             no_svg_anim: false,
             language: None,

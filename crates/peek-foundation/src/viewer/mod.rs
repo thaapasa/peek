@@ -19,6 +19,7 @@ pub mod logo_anim;
 pub mod modes;
 pub mod paged;
 pub mod search;
+pub mod sgr_input;
 pub mod table;
 pub mod ui;
 pub mod wrap_scroll;
@@ -48,6 +49,7 @@ pub struct ComposeOpts {
     pub color: StyleMode,
     pub plain: bool,
     pub raw: bool,
+    pub sgr: bool,
     pub line_numbers: bool,
     pub no_svg_anim: bool,
     pub language: Option<String>,
@@ -78,9 +80,17 @@ impl ComposeCtx {
         args: &ComposeOpts,
         pretty: Option<PrettyView>,
     ) -> Result<Box<dyn Mode>> {
-        let line_source = source.open_line_source()?;
+        let line_source = if args.sgr {
+            peek_io::LineSource::open_transformed(
+                source,
+                Box::new(sgr_input::SgrDecoder::default()),
+            )?
+        } else {
+            source.open_line_source()?
+        };
+        let pretty = if args.sgr { None } else { pretty };
 
-        let syntax_token = if args.plain {
+        let syntax_token = if args.plain || args.sgr {
             None
         } else {
             syntax_token_for(args.language.as_deref(), source, file_type)
@@ -91,11 +101,15 @@ impl ComposeCtx {
         // user hasn't forced `--raw`. `r` still toggles either way.
         let start_pretty = pretty.as_ref().is_some_and(PrettyView::starts_default) && !args.raw;
 
-        let label: &'static str = match file_type {
-            FileType::SourceCode { .. } => "Source",
-            FileType::Svg | FileType::Html | FileType::Markdown => "Source",
-            FileType::PostScript(_) | FileType::Email(_) | FileType::VObject(_) => "Source",
-            _ => "Content",
+        let label: &'static str = if args.sgr {
+            "SGR text"
+        } else {
+            match file_type {
+                FileType::SourceCode { .. } => "Source",
+                FileType::Svg | FileType::Html | FileType::Markdown => "Source",
+                FileType::PostScript(_) | FileType::Email(_) | FileType::VObject(_) => "Source",
+                _ => "Content",
+            }
         };
 
         Ok(Box::new(ContentMode::new(

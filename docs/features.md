@@ -62,6 +62,16 @@ Each query scans at most 256 MB (`SEARCH_SCAN_MAX_BYTES`). The budget applies to
 and to the CSV and SQLite table-cell scans. When a query reaches the budget, the counts show as
 partial (`12/3400+`) and a warning appears.
 
+### Styled terminal text ✅
+
+`--sgr` selects styled text input for files or stdin. It overrides document rendering and syntax
+highlighting. It interprets ANSI escape codes for text styling through the ECMA-48 Select Graphic
+Rendition (SGR) function, including supported attributes and 16-color, 256-color, and RGB colors,
+plus legacy backspace overstrikes. Other escape sequences are filtered. Search and geometry use the
+normalized visible text. Output respects `--color` and `--plain`. This supports man-page paging,
+colored Git diffs, GNU `ls` listings, and saved styled logs. See the
+[user examples](../manual/src/file-types/source-code.md#styled-terminal-text).
+
 ### Print mode ✅
 
 Print mode writes straight to stdout with no interaction, like `cat`. The default output depends on
