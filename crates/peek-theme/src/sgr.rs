@@ -41,6 +41,8 @@ pub enum Attr {
     Underline,
     Dim,
     Strikeout,
+    Reverse,
+    Hidden,
 }
 
 impl Attr {
@@ -52,6 +54,8 @@ impl Attr {
             Self::Underline => "\x1b[4m",
             Self::Dim => "\x1b[2m",
             Self::Strikeout => "\x1b[9m",
+            Self::Reverse => "\x1b[7m",
+            Self::Hidden => "\x1b[8m",
         }
     }
 
@@ -63,6 +67,8 @@ impl Attr {
             Self::Italic => "\x1b[23m",
             Self::Underline => "\x1b[24m",
             Self::Strikeout => "\x1b[29m",
+            Self::Reverse => "\x1b[27m",
+            Self::Hidden => "\x1b[28m",
         }
     }
 }
@@ -404,7 +410,7 @@ pub fn write_replaned(buf: &mut String, esc: &str, to: SgrKind) {
     }
 }
 
-/// The foreground + background SGR escapes active at a point in a styled
+/// The colors and text attributes active at a point in a styled
 /// string. String transforms (line wrap, horizontal slice, search-match
 /// overlay) feed every escape through [`Self::observe`] and use
 /// [`Self::write`] to re-establish the style after a cut — so a color,
@@ -415,11 +421,15 @@ pub fn write_replaned(buf: &mut String, esc: &str, to: SgrKind) {
 pub struct ActiveStyle {
     fg: String,
     bg: String,
+    attrs: crate::InputStyle,
 }
 
 impl ActiveStyle {
     /// Update from one complete escape sequence.
     pub fn observe(&mut self, esc: &str) {
+        if let Some(body) = esc.strip_prefix("\x1b[").and_then(|s| s.strip_suffix('m')) {
+            self.attrs.apply(body);
+        }
         match classify(esc) {
             SgrKind::ResetAll => {
                 self.fg.clear();
@@ -439,9 +449,9 @@ impl ActiveStyle {
         }
     }
 
-    /// True when no foreground or background escape is active.
+    /// True when no colors or supported text attributes are active.
     pub fn is_empty(&self) -> bool {
-        self.fg.is_empty() && self.bg.is_empty()
+        self.fg.is_empty() && self.bg.is_empty() && self.attrs.attributes_empty()
     }
 
     /// The active foreground escape, or `""` when none.
@@ -454,8 +464,10 @@ impl ActiveStyle {
         &self.bg
     }
 
-    /// Append the active foreground then background escapes to `buf`.
+    /// Append active text attributes, foreground, and background to `buf`.
     pub fn write(&self, buf: &mut String) {
+        self.attrs
+            .write_attributes(buf, crate::StyleMode::TrueColor);
         buf.push_str(&self.fg);
         buf.push_str(&self.bg);
     }

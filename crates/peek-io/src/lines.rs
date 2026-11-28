@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use anyhow::{Context, Result};
@@ -12,6 +14,21 @@ const READ_CHUNK: usize = 64 * 1024;
 /// of a multi-million-line file only requires reading at most N lines from
 /// the nearest anchor.
 const ANCHOR_STRIDE: usize = 1024;
+
+/// Stateful text decoder supplied by a viewer. Implementations must sanitize
+/// text and regenerate supported styling rather than relay input escapes.
+/// Clones capture the state immediately before the next logical line.
+/// Decoding returns one logical line. The styling flag must not change
+/// its visible text or the state captured for subsequent lines.
+pub trait LineTransform {
+    fn clone_state(&self) -> Box<dyn LineTransform>;
+    fn decode(&mut self, line: &str, styled: bool) -> String;
+}
+
+struct TransformIndex {
+    stride: usize,
+    checkpoints: BTreeMap<usize, (u64, Box<dyn LineTransform>)>,
+}
 
 /// Streaming, random-access view of an input source as a sequence of
 /// lines. Total line count and a sparse byte-offset anchor table are
@@ -30,6 +47,7 @@ const ANCHOR_STRIDE: usize = 1024;
 /// offsets through `RangeByteSource`.
 pub struct LineSource {
     bs: Box<dyn ByteSource>,
+    transform: Option<RefCell<TransformIndex>>,
     /// `anchors[k]` is the byte offset where line `k * ANCHOR_STRIDE` starts.
     /// Always non-empty: `anchors[0]` is `0`.
     anchors: Vec<u64>,
@@ -50,11 +68,33 @@ impl LineSource {
         let (anchors, total_lines, total_bytes, ends_with_newline) = scan(bs.as_ref())?;
         Ok(Self {
             bs,
+            transform: None,
             anchors,
             total_lines,
             total_bytes,
             ends_with_newline,
         })
+    }
+
+    /// Open a text view with a stateful decoder. Sparse snapshots bound
+    /// index memory to 4097 decoder states, without parsing at startup.
+    pub fn open_transformed(source: &InputSource, decoder: Box<dyn LineTransform>) -> Result<Self> {
+        let mut lines = Self::open(source)?;
+        lines.transform = Some(RefCell::new(TransformIndex {
+            stride: 64.max(lines.total_lines.div_ceil(4096)),
+            checkpoints: BTreeMap::from([(0, (0, decoder))]),
+        }));
+        Ok(lines)
+    }
+
+    pub fn has_transform(&self) -> bool {
+        self.transform.is_some()
+    }
+
+    /// Read regenerated styling instead of the visible text used by search
+    /// and geometry. Ordinary sources return the same sanitized text.
+    pub fn styled_window(&self, range: Range<usize>) -> Result<Vec<String>> {
+        self.window_impl(range, true)
     }
 
     pub fn total_lines(&self) -> usize {
@@ -84,12 +124,42 @@ impl LineSource {
     /// indices are clamped to `total_lines` (so a caller can pass
     /// `scroll..scroll+rows` and get fewer lines back near EOF).
     pub fn window(&self, range: Range<usize>) -> Result<Vec<String>> {
+        self.window_impl(range, false)
+    }
+
+    fn window_impl(&self, range: Range<usize>, styled: bool) -> Result<Vec<String>> {
         let start = range.start.min(self.total_lines);
         let end = range.end.min(self.total_lines);
         if start >= end {
             return Ok(Vec::new());
         }
 
+        if let Some(index) = &self.transform {
+            let (anchor, offset, decoder) = {
+                let index = index.borrow();
+                let (&line, (offset, decoder)) = index
+                    .checkpoints
+                    .range(..=start)
+                    .next_back()
+                    .expect("initial decoder checkpoint");
+                (line, *offset, decoder.clone_state())
+            };
+            let mut reader = LineReader::new(self.bs.as_ref(), offset);
+            reader.transform = Some(decoder);
+            reader.index = Some(index);
+            reader.logical_line = anchor;
+            let mut out = Vec::with_capacity(end - start);
+            for line in anchor..end {
+                reader.styled = styled && line >= start;
+                let Some(decoded) = reader.next_line()? else {
+                    break;
+                };
+                if line >= start {
+                    out.push(decoded);
+                }
+            }
+            return Ok(out);
+        }
         let anchor_idx = start / ANCHOR_STRIDE;
         let anchor_line = anchor_idx * ANCHOR_STRIDE;
         let anchor_byte = self.anchors[anchor_idx];
@@ -122,7 +192,25 @@ impl LineSource {
     /// stream the whole file through this; callers needing random access
     /// use `window`.
     pub fn iter_all(&self) -> LineReader<'_> {
-        LineReader::new(self.bs.as_ref(), 0)
+        self.reader(false)
+    }
+
+    pub fn iter_styled(&self) -> LineReader<'_> {
+        self.reader(true)
+    }
+
+    fn reader(&self, styled: bool) -> LineReader<'_> {
+        let mut reader = LineReader::new(self.bs.as_ref(), 0);
+        reader.styled = styled;
+        if let Some(index) = &self.transform {
+            reader.transform = index
+                .borrow()
+                .checkpoints
+                .get(&0)
+                .map(|(_, d)| d.clone_state());
+            reader.index = Some(index);
+        }
+        reader
     }
 }
 
@@ -131,6 +219,10 @@ impl LineSource {
 /// boundaries never split a line.
 pub struct LineReader<'a> {
     bs: &'a dyn ByteSource,
+    transform: Option<Box<dyn LineTransform>>,
+    index: Option<&'a RefCell<TransformIndex>>,
+    logical_line: usize,
+    styled: bool,
     /// Next byte offset to read from the source.
     next_offset: u64,
     /// Accumulated bytes of the in-progress line, before its `\n`.
@@ -146,11 +238,20 @@ impl<'a> LineReader<'a> {
     fn new(bs: &'a dyn ByteSource, start: u64) -> Self {
         Self {
             bs,
+            transform: None,
+            index: None,
+            logical_line: 0,
+            styled: false,
             next_offset: start,
             carry: Vec::new(),
             eof: false,
             final_emitted: false,
         }
+    }
+
+    /// Source bytes consumed through the last returned line, excluding read-ahead.
+    pub fn bytes_consumed(&self) -> u64 {
+        self.next_offset - self.carry.len() as u64
     }
 
     /// Read the next complete line. Returns `Ok(None)` after EOF (and
@@ -164,19 +265,40 @@ impl<'a> LineReader<'a> {
                 if line_bytes.last() == Some(&b'\r') {
                     line_bytes.pop();
                 }
-                return Ok(Some(decode(line_bytes)?));
+                return Ok(Some(self.decode(line_bytes)?));
             }
 
             if self.eof {
                 if !self.final_emitted && !self.carry.is_empty() {
                     self.final_emitted = true;
                     let bytes = std::mem::take(&mut self.carry);
-                    return Ok(Some(decode(bytes)?));
+                    return Ok(Some(self.decode(bytes)?));
                 }
                 return Ok(None);
             }
 
             self.refill()?;
+        }
+    }
+
+    fn decode(&mut self, bytes: Vec<u8>) -> Result<String> {
+        self.logical_line += 1;
+        if let Some(decoder) = &mut self.transform {
+            let text = String::from_utf8(bytes).context("input is not valid UTF-8")?;
+            let output = decoder.decode(&text, self.styled);
+            if let Some(index) = self.index {
+                let mut index = index.borrow_mut();
+                if self.logical_line.is_multiple_of(index.stride) {
+                    let offset = self.next_offset - self.carry.len() as u64;
+                    index
+                        .checkpoints
+                        .entry(self.logical_line)
+                        .or_insert_with(|| (offset, decoder.clone_state()));
+                }
+            }
+            Ok(output)
+        } else {
+            decode(bytes)
         }
     }
 
@@ -311,6 +433,42 @@ mod tests {
         let mut f = File::create(&path).unwrap();
         f.write_all(data).unwrap();
         path
+    }
+
+    #[derive(Clone)]
+    struct CountLines(usize);
+
+    impl LineTransform for CountLines {
+        fn clone_state(&self) -> Box<dyn LineTransform> {
+            Box::new(self.clone())
+        }
+        fn decode(&mut self, line: &str, _styled: bool) -> String {
+            let output = format!("{}:{line}", self.0);
+            self.0 += 1;
+            output
+        }
+    }
+
+    #[test]
+    fn transformed_stream_checkpoints_keep_line_state_and_offsets() {
+        let source = stdin_source(&"value\n".repeat(5000));
+        let lines = LineSource::open_transformed(&source, Box::new(CountLines(0))).unwrap();
+        assert_eq!(lines.iter_all().count(), 5000);
+        assert_eq!(
+            lines.transform.as_ref().unwrap().borrow().checkpoints.len(),
+            79
+        );
+        for target in [4999, 65, 1023, 1024, 0] {
+            assert_eq!(
+                lines.window(target..target + 1).unwrap(),
+                [format!("{target}:value")]
+            );
+        }
+        let mut reader = lines.iter_styled();
+        assert_eq!(reader.next().unwrap().unwrap(), "0:value");
+        assert_eq!(reader.bytes_consumed(), 6);
+        assert_eq!(reader.next().unwrap().unwrap(), "1:value");
+        assert_eq!(reader.bytes_consumed(), 12);
     }
 
     #[test]

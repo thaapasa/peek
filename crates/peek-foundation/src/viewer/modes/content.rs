@@ -556,6 +556,17 @@ impl Mode for ContentMode {
         let pretty_text = self.rendering.active_pretty().and_then(PrettyView::text);
         let search = if let Some(text) = pretty_text {
             SearchState::scan(text.lines(), query)
+        } else if self.line_source.has_transform() {
+            let mut reader = self.line_source.iter_all();
+            let mut consumed = 0;
+            let lines = std::iter::from_fn(|| {
+                let line = reader.next()?;
+                let next = reader.bytes_consumed();
+                let cost = next.saturating_sub(consumed);
+                consumed = next;
+                Some((line.unwrap_or_default(), cost))
+            });
+            SearchState::scan_weighted(lines, query, search::SEARCH_SCAN_MAX_BYTES)
         } else {
             // `iter_all` yields `Result<String>`; a decode error becomes
             // an empty line so line indices stay aligned with the view.

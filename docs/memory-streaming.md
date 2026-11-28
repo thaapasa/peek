@@ -168,3 +168,13 @@ grep -rn 'Budget::Unbounded' crates src
 The `&str` reason of every hit must show that the read is bounded by construction. The original
 audit of about 44 sites that introduced this rule is done. New whole-file reads get the gate by
 construction.
+
+## Styled text checkpoints
+
+The `--sgr` view streams through `LineSource::open_transformed`. It retains at most 4097 small
+parser-state checkpoints, not a whole-document parse or a styled-line cache. Parser control-sequence
+buffers are capped at 128 bytes. A visible window or search scan decodes one logical line at a time.
+Legacy overstrike normalization needs a grapheme buffer for that line. As with ordinary line
+viewing, an exceptionally long logical line can require memory proportional to its length. Stdin
+still uses the existing in-memory input source. This feature adds no temporary files or whole-file
+copies.

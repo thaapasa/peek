@@ -272,7 +272,8 @@ pub fn overlay_matches(
             loop {
                 if let Some(k) = open {
                     if raw_pos == ranges[k].end {
-                        out.push_str(bg_off);
+                        let bg = active.bg();
+                        out.push_str(if bg.is_empty() { bg_off } else { bg });
                         let fg = active.fg();
                         out.push_str(if fg.is_empty() { fg_off } else { fg });
                         open = None;
@@ -303,7 +304,22 @@ pub fn overlay_matches(
                 // suppressed so the match style stays uniform; outside,
                 // copy through.
                 active.observe(esc);
-                if open.is_none() {
+                if let Some(k) = open {
+                    match peek_theme::classify(esc) {
+                        peek_theme::SgrKind::ResetAll => {
+                            out.push_str(esc);
+                            let (bg, fg) = if current == Some(k) {
+                                (&current_bg, &current_fg)
+                            } else {
+                                (&match_bg, &match_fg)
+                            };
+                            out.push_str(bg);
+                            out.push_str(fg);
+                        }
+                        peek_theme::SgrKind::Other => out.push_str(esc),
+                        _ => {}
+                    }
+                } else {
                     out.push_str(esc);
                 }
             }
@@ -379,16 +395,32 @@ impl SearchState {
         query: &SearchQuery,
         max_bytes: u64,
     ) -> SearchState {
+        Self::scan_weighted(
+            lines.map(|line| {
+                let cost = line.as_ref().len() as u64 + 1;
+                (line, cost)
+            }),
+            query,
+            max_bytes,
+        )
+    }
+
+    /// Charge source bytes even when decoding removes formatting controls.
+    pub(crate) fn scan_weighted<S: AsRef<str>>(
+        lines: impl Iterator<Item = (S, u64)>,
+        query: &SearchQuery,
+        max_bytes: u64,
+    ) -> SearchState {
         let mut matches = Vec::new();
         let mut stop = None;
         let mut scanned: u64 = 0;
-        'scan: for (idx, line) in lines.enumerate() {
+        'scan: for (idx, (line, cost)) in lines.enumerate() {
             if scanned >= max_bytes {
                 stop = Some(ScanStop::ByteBudget);
                 break;
             }
             let line = line.as_ref();
-            scanned += line.len() as u64 + 1;
+            scanned = scanned.saturating_add(cost);
             let visible = peek_theme::strip_ansi(line);
             for range in query.find(&visible) {
                 matches.push(MatchPos { line: idx, range });
@@ -812,9 +844,12 @@ mod tests {
         let fg = theme.style_mode.fg_seq(theme.foreground);
         let styled = format!("{fg}ab\x1b[0m");
         let got = overlay_matches(&styled, std::slice::from_ref(&(1..2)), None, &theme);
-        // The trailing `\x1b[0m` falls inside the match span, so it's
-        // suppressed; the span closes with bg + fg resets.
-        assert_eq!(got, format!("{fg}a{mbg}{mfg}b{bg_off}{fg_off}"));
+        // A reset inside a match updates attributes, then restores the
+        // search colors until the match ends.
+        assert_eq!(
+            got,
+            format!("{fg}a{mbg}{mfg}b\x1b[0m{mbg}{mfg}{bg_off}{fg_off}")
+        );
     }
 
     #[test]

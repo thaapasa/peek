@@ -847,3 +847,26 @@ to Info. peek loads Pdfium dynamically from `libpdfium.*` beside the binary.
 3. Wire up `include_str!()`, `cli_name()`, `tmtheme_source()`, `next()`, and `help_text()`.
 
 The `PeekTheme` semantic roles derive automatically from syntect, so you don't need to define them.
+
+## Styled terminal input
+
+`--sgr` selects `ContentMode` before file-type composition. `ComposeOpts::sgr` disables syntax
+highlighting and pretty rendering, while the universal Hex and Info views retain the original
+source. `peek-theme::InputStyle` validates SGR parameters and regenerates supported styles through
+the output encoders. `viewer::sgr_input::SgrDecoder` filters other escape sequences, sanitizes
+printable runs, and normalizes legacy overstrikes. Input escape strings are never copied to terminal
+output.
+
+`LineSource::open_transformed` accepts a `LineTransform` that can snapshot its state. Its ordinary
+lookups and iterator return visible text for geometry and search. `styled_window` and `iter_styled`
+return regenerated styles for drawing. Lazy decoder checkpoints include cross-line style and
+control-string state. The checkpoint stride is at least 64 lines and grows for large files, limiting
+the index to 4097 decoder states. A first distant jump must parse the prefix. Later reads can resume
+from a checkpoint. The index stores no rendered document. Working memory remains proportional to the
+current logical line and requested window. Input from stdin retains the existing in-memory buffering
+behavior.
+
+Each styled logical line establishes its own attributes and ends with a reset when needed. The
+content renderer re-encodes that line for the current `StyleMode`. `ActiveStyle` carries attributes
+as well as colors through wrapping and horizontal slicing. Search overlays restore the underlying
+background and preserve attribute changes inside matches.

@@ -3,7 +3,7 @@
 //! counting, wrapping (char- and word-boundary), horizontal slicing, and
 //! truncation. Shared invariants: escapes are zero width, wide chars
 //! never split, combining marks attach to their preceding cell, and the
-//! active fg/bg style survives a cut via [`ActiveStyle`] re-emission.
+//! active colors and text attributes survive a cut via [`ActiveStyle`] re-emission.
 
 use std::borrow::Cow;
 
@@ -73,8 +73,8 @@ pub fn strip_ansi_width(s: &str) -> usize {
 }
 
 /// Wrap a string containing SGR escape sequences into chunks of at most
-/// `width` visible terminal columns. The active foreground + background
-/// style is preserved across chunk boundaries: each non-empty chunk
+/// `width` visible terminal columns. Active colors and text attributes
+/// are preserved across chunk boundaries: each non-empty chunk
 /// closes with a reset and the next reopens with the most recently seen
 /// foreground and background SGRs (so syntect's per-line colors and the
 /// search overlay's match backgrounds don't bleed past — or vanish at —
@@ -374,9 +374,8 @@ pub fn slice_styled_h(s: &str, start_col: usize, max_cols: usize) -> String {
 ///
 /// Not `slice_styled_h(s, 0, max_width)`: this is the byte-faithful crop
 /// for the final terminal write. Every escape up to the cut passes
-/// through raw — including non-color attributes (bold / italic /
-/// underline) that [`ActiveStyle`] doesn't track and `slice_styled_h`
-/// would therefore drop when it re-synthesises the head style. No
+/// through raw, preserving the original encoding of colors and text
+/// attributes instead of synthesizing a replacement head style. No
 /// trailing reset is appended either: `ScreenBuffer::draw` brackets
 /// every row with its own style-mode-aware reset bytes, so adding one
 /// here would only pad the hot draw path.

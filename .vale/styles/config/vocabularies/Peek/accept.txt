@@ -108,3 +108,7 @@ SQLCipher
 combinators
 [Tt]odos?
 [Rr]asteri[sz]ers?
+
+SGR
+roff
+overstrikes?

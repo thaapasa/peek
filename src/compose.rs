@@ -79,6 +79,11 @@ impl Registry {
         // couple of dual-view types (HTML, SVG) drop their rendered view
         // in favour of raw source. Non-text views (image, PDF page) keep
         // composing — they degrade through `StyleMode::Plain` on their own.
+        if args.sgr {
+            modes.push(ctx.text_content_mode(source, file_type, args, None)?);
+            append_universal_modes(&mut modes, Some(source))?;
+            return Ok(modes);
+        }
         match file_type {
             FileType::SourceCode { .. } | FileType::Structured(_) => {
                 modes.push(ctx.text_content_mode(

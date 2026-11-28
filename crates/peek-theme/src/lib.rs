@@ -2,17 +2,20 @@
 //! semantic color roles, and the shared syntax-highlighting resources.
 //!
 //! - [`name`]        — `PeekThemeName`, embedded `.tmTheme` data, parser entry point
+//! - [`input_style`] — validated input attributes and colors
 //! - [`sgr`]         — low-level SGR escape mechanics (color encoders, [`Attr`])
 //! - [`style_mode`]  — `StyleMode`: emission gate + color encoding budget; delegates to `sgr`
 //! - [`peek_theme`]  — `PeekTheme` semantic roles + paint helpers
 //! - [`manager`]     — `ThemeManager`: syntax set + theme set + active `PeekTheme`
 
+mod input_style;
 mod manager;
 mod name;
 mod peek_theme;
 mod sgr;
 mod style_mode;
 
+pub use input_style::InputStyle;
 pub use manager::ThemeManager;
 pub use name::{PeekThemeName, load_embedded_theme};
 pub use peek_theme::{PeekTheme, lerp_color, make_peek_theme};
