@@ -1,0 +1,32 @@
+bp:v1
+canvas:
+  backgroundEnabled: false
+---
+a120cd82395401c4 fr p(0,0) s(1200,627) f[(fa2ac37b191e81fb,#1E1F22)] clip "LinkedIn project image 1200x627"
+  d971f0101c9437f2 fr p(88,188) s(504,250) f[] "peek logo"
+    82720d94e17eee0b t(" \n \n \n \n/",Monaco,40,r,align(l),lh(1.25)) p(0,0) s(hug:24.01,hug:250) f[(af9343ed3fc2366c,#6AAB73)] "col 0"
+    f408fca46fc70e80 t(" \n \n \n/\n_",Monaco,40,r,align(l),lh(1.25)) p(24,0) s(hug:24.01,hug:250) f[(f01cce4b3eaee7c5,#69AA79)] "col 1"
+    b98e75009288452e t(" \n \n/\n \n/",Monaco,40,r,align(l),lh(1.25)) p(48.01,0) s(hug:24.01,hug:250) f[(695e7b9fdcb5da07,#68AA80)] "col 2"
+    6f76f754eae2014e t(" \n_\n \n.\n ",Monaco,40,r,align(l),lh(1.25)) p(72.01,0) s(hug:24.01,hug:250) f[(b695998974ff6431,#67AA86)] "col 3"
+    122a018553679a74 t(" \n_\n_\n_\n ",Monaco,40,r,align(l),lh(1.25)) p(96.02,0) s(hug:24.01,hug:250) f[(f17472653a9fb3fd,#66AA8D)] "col 4"
+    44eaa6c62a90391a t(" \n_\n \n_\na",Monaco,40,r,align(l),lh(1.25)) p(120.02,0) s(hug:24.01,hug:250) f[(22d46e8f2684d99e,#65AA93)] "col 5"
+    0d7450dd3c23ecd2 t(" \n \n\\\n/\nn",Monaco,40,r,align(l),lh(1.25)) p(144.02,0) s(hug:24.01,hug:250) f[(f02f537905341756,#64AA9A)] "col 6"
+    858ca41adc60fea7 t(" \n \n/\n\\\ny",Monaco,40,r,align(l),lh(1.25)) p(168.03,0) s(hug:24.01,hug:250) f[(ea7ba75d12681736,#63A9A0)] "col 7"
+    c6ebfa89c5f92573 t(" \n_\n \n_\n ",Monaco,40,r,align(l),lh(1.25)) p(192.03,0) s(hug:24.01,hug:250) f[(8bb1b46ef588a962,#62A9A7)] "col 8"
+    a46f8785ce36ba62 t(" \n_\n-\n_\nf",Monaco,40,r,align(l),lh(1.25)) p(216.04,0) s(hug:24.01,hug:250) f[(0f4cc2ff4b3c559d,#61A9AD)] "col 9"
+    20c3243f2dc643a0 t(" \n_\n_\n/\ni",Monaco,40,r,align(l),lh(1.25)) p(240.04,0) s(hug:24.01,hug:250) f[(d095d17e8b83c824,#60A9B4)] "col 10"
+    796908fb34501909 t(" \n \n)\n\\\nl",Monaco,40,r,align(l),lh(1.25)) p(264.04,0) s(hug:24.01,hug:250) f[(baf42a5db9073079,#5FA9BA)] "col 11"
+    b006d3f02493541b t(" \n_\n \n_\ne",Monaco,40,r,align(l),lh(1.25)) p(288.05,0) s(hug:24.01,hug:250) f[(453ce92a9d2dafc3,#5EA9C1)] "col 12"
+    87461f4a405827a9 t(" \n_\n-\n_\n ",Monaco,40,r,align(l),lh(1.25)) p(312.05,0) s(hug:24.01,hug:250) f[(f487cd2bc7030aae,#5DA9C7)] "col 13"
+    568637084ddea6bb t(" \n_\n_\n/\n ",Monaco,40,r,align(l),lh(1.25)) p(336.05,0) s(hug:24.01,hug:250) f[(565b4c192122041b,#5CA8CE)] "col 14"
+    fd7f031e22a773b9 t(" \n \n)\n_\n ",Monaco,40,r,align(l),lh(1.25)) p(360.06,0) s(hug:24.01,hug:250) f[(c3007e9f16e0251b,#5BA8D4)] "col 15"
+    b029504bc87273c2 t(" \n/\n \n/\n ",Monaco,40,r,align(l),lh(1.25)) p(384.06,0) s(hug:24.01,hug:250) f[(d180247d4e57d963,#5AA8DB)] "col 16"
+    92c0cebc6177ed95 t("_\n \n \n\\\n ",Monaco,40,r,align(l),lh(1.25)) p(408.07,0) s(hug:24.01,hug:250) f[(a90573c4cff76d14,#59A8E1)] "col 17"
+    6ef2d9456f768536 t("_\n/\n'\n_\n ",Monaco,40,r,align(l),lh(1.25)) p(432.07,0) s(hug:24.01,hug:250) f[(7aa229e82b82ec0a,#58A8E8)] "col 18"
+    675c3d54f6c6d318 t(" \n_\n_\n\\\n ",Monaco,40,r,align(l),lh(1.25)) p(456.07,0) s(hug:24.01,hug:250) f[(1c0a9fffb87464e3,#57A8EE)] "col 19"
+    3f64e754d5a191dd t(" \n_\n/\n \n ",Monaco,40,r,align(l),lh(1.25)) p(480.08,0) s(hug:24.01,hug:250) f[(a5b6cacb640808dd,#56A8F5)] "col 20"
+  5fa0184d098ec15d al(v,y(c),g(20)) p(652,0) s(468,627) f[] "Intro"
+    88a2b27e8bd54368 t("Modern terminal\nfile viewer",Monaco,36,r,align(l),lh(1.1)) p(0,200.07) s(fill,hug:79.21) ext(468,) f[(afccd34287d6c08a,#DFE1E5)] "Title"
+    f79d98530671735c t("Preview any file, any format: source code, structured data, tables, databases, documents, images and archives.",Monaco,19,r,align(l),lh(1.45)) p(0,299.28) s(fill,hug:82.66) ext(468,) f[(e32cd6f206ea8ca9,#BCBEC4)] "Body"
+    498f4038ebb18a16 t("github.com/thaapasa/peek",Monaco,19,r,align(l),lh(auto,1.32)) p(0,401.94) s(hug:273.65,hug:25) f[(d38047bfa3b6f789,#56A8F5)] "URL"
+bp:end
